@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>성격유형판독기</title>
 <meta property="og:title" content="성격유형판독기">
-<meta property="og:description" content="24개의 일상 상황으로 알아보는 나의 에겐·테토 성향">
+<meta property="og:description" content="14개의 일상 상황으로 알아보는 나의 에겐·테토 성향">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#ffe9f3">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
@@ -41,8 +41,10 @@ h1{font-size:32px;font-weight:900;letter-spacing:-.03em}
 .opt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#fff;border-radius:22px;padding:20px 16px;margin-top:12px;font-size:16px;font-weight:700;line-height:1.5;box-shadow:0 6px 18px rgba(110,80,180,.13)}
 .opt b{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#efe9ff;color:var(--violet)}
 .opt.picked{background:#ffe3f0}
-.spin{font-size:64px;animation:spin 1s linear infinite;display:inline-block;margin-bottom:14px}
-@keyframes spin{to{transform:rotate(360deg)}}
+.dots{display:flex;justify-content:center;gap:10px;margin-bottom:22px}
+.dots i{width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,var(--pink),var(--violet));animation:hop .9s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes hop{0%,60%,100%{transform:none;opacity:.45}30%{transform:translateY(-14px);opacity:1}}
 #loading{padding-top:30vh;text-align:center;font-size:20px;font-weight:800}
 .emoji{font-size:88px;line-height:1.25}
 .name{font-size:30px;font-weight:900;margin:4px 0 8px}
@@ -71,13 +73,19 @@ h2{font-size:17px;margin-bottom:14px}
 </head>
 <body>
 <main>
-  <section id="start" class="screen on center">
+  <section id="home" class="screen on">
+    <div class="center" style="padding:18px 0 22px"><h1>성격유형판독기</h1><p class="lead" style="margin:8px 0 0">궁금한 테스트를 골라 보세요</p></div>
+    <div id="list"></div>
+  </section>
+
+  <section id="start" class="screen center">
     <div class="card">
-      <div class="badges"><span class="badge">24문항</span><span class="badge">결과 6유형</span><span class="badge">친구와 비교하기</span></div>
-      <div class="hero" aria-hidden="true">🔥🍭</div>
+      <div class="badges"><span class="badge" id="qbadge"></span><span class="badge">결과 6유형</span><span class="badge">친구와 비교하기</span></div>
+      <div class="hero" id="hero" aria-hidden="true"></div>
       <h1 id="title"></h1>
       <p class="lead" id="subtitle"></p>
       <button class="btn primary" id="startBtn">테스트 시작하기 👉</button>
+      <button class="btn" id="homeBtn">다른 테스트 고르기</button>
     </div>
   </section>
 
@@ -94,7 +102,7 @@ h2{font-size:17px;margin-bottom:14px}
     </div>
   </section>
 
-  <section id="loading" class="screen" role="status"><span class="spin">🔍</span><p>유형 분석 중...</p></section>
+  <section id="loading" class="screen" role="status"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><p>유형 분석 중...</p></section>
 
   <section id="result" class="screen">
     <div class="card center">
@@ -110,6 +118,7 @@ h2{font-size:17px;margin-bottom:14px}
     <button class="btn primary" id="save">📸 인스타 스토리 카드 저장</button>
     <button class="btn" id="copy">🔗 테스트 링크 복사</button>
     <button class="btn" id="retry">🔄 다시 하기</button>
+    <button class="btn" id="others">🏠 다른 테스트 하기</button>
   </section>
 </main>
 
@@ -122,696 +131,1417 @@ h2{font-size:17px;margin-bottom:14px}
 <div id="toast" role="status"></div>
 
 <script>
-const DATA = {
- "title": "성격유형판독기",
- "subtitle": "24개의 일상 상황으로 알아보는 나의 에겐·테토 성향",
- "tieBreak": "동점이면 1번 문항부터 차례로, 그 문항에서 선택한 항목의 scores에 포함된 동점 유형만 남긴다.",
- "questions": [
-  {
-   "id": 1,
-   "question": "급식 줄에서 누군가 새치기를 했을 때 나는?",
-   "options": {
-    "A": {
-     "text": "뒤로 가서 줄을 서 달라고 바로 말한다",
-     "scores": [
-      "teto",
-      "crispy",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "친구에게 조용히 이야기하고 눈치를 준다",
-     "scores": [
-      "egen",
-      "peach",
-      "fox"
-     ]
+const TESTS = [
+ {
+  "title": "에겐·테토 판독기",
+  "subtitle": "14개의 일상 상황으로 알아보는 나의 에겐·테토 성향",
+  "tieBreak": "동점이면 1번 문항부터 차례로, 그 문항에서 선택한 항목의 scores에 포함된 동점 유형만 남긴다.",
+  "questions": [
+   {
+    "id": 1,
+    "question": "내가 메시지를 보낸 뒤 단톡방이 갑자기 조용해졌을 때 나는?",
+    "options": {
+     "A": {
+      "text": "다들 어디 갔냐고 바로 불러 본다",
+      "scores": [
+       "teto",
+       "crispy",
+       "switch"
+      ]
+     },
+     "B": {
+      "text": "내 메시지를 다시 읽으며 이상한 점을 찾는다",
+      "scores": [
+       "egen",
+       "peach",
+       "fox"
+      ]
+     }
     }
-   }
-  },
-  {
-   "id": 2,
-   "question": "친구가 앞머리를 잘못 자르고 어떤지 물어볼 때 나는?",
-   "options": {
-    "A": {
-     "text": "귀엽고 금방 적응될 거라며 안심시킨다",
-     "scores": [
-      "egen",
-      "peach",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "솔직하게 이번에는 조금 아쉽다고 말한다",
-     "scores": [
-      "teto",
-      "crispy",
-      "fox"
-     ]
-    }
-   }
-  },
-  {
-   "id": 3,
-   "question": "모둠 과제 대화방에 아무도 답이 없을 때 나는?",
-   "options": {
-    "A": {
-     "text": "다들 시간이 괜찮은지 부드럽게 물어본다",
-     "scores": [
-      "egen",
-      "peach",
-      "fox"
-     ]
-    },
-    "B": {
-     "text": "각자 맡을 일과 마감 시간을 정해 알린다",
-     "scores": [
-      "teto",
-      "crispy",
-      "switch"
-     ]
-    }
-   }
-  },
-  {
-   "id": 4,
-   "question": "체육대회 계주에 빈자리가 생겼을 때 나는?",
-   "options": {
-    "A": {
-     "text": "직접 뛰겠다고 먼저 나선다",
-     "scores": [
-      "teto",
-      "crispy",
-      "fox"
-     ]
-    },
-    "B": {
-     "text": "뛰는 친구를 챙기며 열심히 응원한다",
-     "scores": [
-      "egen",
-      "peach",
-      "switch"
-     ]
-    }
-   }
-  },
-  {
-   "id": 5,
-   "question": "시험을 망치고 집에 가는 길에 나는?",
-   "options": {
-    "A": {
-     "text": "지난 일은 넘기고 맛있는 것을 먹는다",
-     "scores": [
-      "teto",
-      "peach",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "음악을 들으며 아쉬운 마음을 곱씹는다",
-     "scores": [
-      "egen",
-      "crispy",
-      "fox"
-     ]
-    }
-   }
-  },
-  {
-   "id": 6,
-   "question": "친한 친구의 답장이 갑자기 \"ㅇㅇ\"뿐일 때 나는?",
-   "options": {
-    "A": {
-     "text": "내가 잘못한 것이 있는지 대화를 다시 본다",
-     "scores": [
-      "egen",
-      "crispy",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "바쁜가 보다 하고 내 할 일을 한다",
-     "scores": [
-      "teto",
-      "peach",
-      "fox"
-     ]
-    }
-   }
-  },
-  {
-   "id": 7,
-   "question": "감동적인 강아지 영상을 보게 됐을 때 나는?",
-   "options": {
-    "A": {
-     "text": "눈물이 고인 채 댓글까지 읽어 본다",
-     "scores": [
-      "egen",
-      "crispy",
-      "fox"
-     ]
-    },
-    "B": {
-     "text": "귀엽다고 생각하고 다음 영상으로 넘긴다",
-     "scores": [
-      "teto",
-      "peach",
-      "switch"
-     ]
-    }
-   }
-  },
-  {
-   "id": 8,
-   "question": "좋아하는 사람이 생겼을 때 나는?",
-   "options": {
-    "A": {
-     "text": "주말에 시간이 있는지 직접 물어본다",
-     "scores": [
-      "teto",
-      "peach",
-      "fox"
-     ]
-    },
-    "B": {
-     "text": "게시물을 올리고 상대가 봤는지 확인한다",
-     "scores": [
-      "egen",
-      "crispy",
-      "switch"
-     ]
-    }
-   }
-  },
-  {
-   "id": 9,
-   "question": "새 학기 첫날, 옆자리에 모르는 친구가 앉았을 때 나는?",
-   "options": {
-    "A": {
-     "text": "분위기를 살피며 자연스러운 기회를 기다린다",
-     "scores": [
-      "egen",
-      "peach",
-      "fox"
-     ]
-    },
-    "B": {
-     "text": "먼저 이름을 묻고 말을 건다",
-     "scores": [
-      "teto",
-      "crispy",
-      "switch"
-     ]
-    }
-   }
-  },
-  {
-   "id": 10,
-   "question": "친구들과 점심 메뉴를 정하지 못할 때 나는?",
-   "options": {
-    "A": {
-     "text": "하나를 골라 바로 가자고 한다",
-     "scores": [
-      "teto",
-      "crispy",
-      "fox"
-     ]
-    },
-    "B": {
-     "text": "각자 먹고 싶은 것을 하나씩 물어본다",
-     "scores": [
-      "egen",
-      "peach",
-      "switch"
-     ]
-    }
-   }
-  },
-  {
-   "id": 11,
-   "question": "수업 발표 순서를 정해야 할 때 나는?",
-   "options": {
-    "A": {
-     "text": "먼저 하고 편하게 쉬겠다고 손을 든다",
-     "scores": [
-      "teto",
-      "crispy",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "다른 친구들의 상황을 보고 순서를 맞춘다",
-     "scores": [
-      "egen",
-      "peach",
-      "fox"
-     ]
-    }
-   }
-  },
-  {
-   "id": 12,
-   "question": "친구 두 명이 서로 다퉜을 때 나는?",
-   "options": {
-    "A": {
-     "text": "각자의 서운한 마음을 차례로 들어 준다",
-     "scores": [
-      "egen",
-      "peach",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "무엇이 문제인지 정리해 해결 방법을 제안한다",
-     "scores": [
-      "teto",
-      "crispy",
-      "fox"
-     ]
-    }
-   }
-  },
-  {
-   "id": 13,
-   "question": "친구가 고민을 털어놓을 때 나는?",
-   "options": {
-    "A": {
-     "text": "지금 할 수 있는 방법을 함께 찾는다",
-     "scores": [
-      "teto",
-      "peach",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "많이 속상했겠다며 감정에 먼저 공감한다",
-     "scores": [
-      "egen",
-      "crispy",
-      "fox"
-     ]
-    }
-   }
-  },
-  {
-   "id": 14,
-   "question": "내 실수가 자꾸 떠오르는 밤에 나는?",
-   "options": {
-    "A": {
-     "text": "그때 상대의 표정까지 떠올리며 되짚는다",
-     "scores": [
-      "egen",
-      "crispy",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "다음에 안 그러면 된다고 정리하고 잔다",
-     "scores": [
-      "teto",
-      "peach",
-      "fox"
-     ]
-    }
-   }
-  },
-  {
-   "id": 15,
-   "question": "생일 선물을 받았을 때 마음에 더 남는 것은?",
-   "options": {
-    "A": {
-     "text": "평소에 잘 쓸 수 있는 실용적인 선물",
-     "scores": [
-      "teto",
-      "peach",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "정성이 담긴 손편지와 그 마음",
-     "scores": [
-      "egen",
-      "crispy",
-      "fox"
-     ]
-    }
-   }
-  },
-  {
-   "id": 16,
-   "question": "약속이 갑자기 취소됐을 때 나는?",
-   "options": {
-    "A": {
-     "text": "아쉬운 마음에 한동안 기분이 가라앉는다",
-     "scores": [
-      "egen",
-      "crispy",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "바로 다른 계획을 세워 움직인다",
-     "scores": [
-      "teto",
-      "peach",
-      "fox"
-     ]
-    }
-   }
-  },
-  {
-   "id": 17,
-   "question": "가게에서 주문과 다른 음식이 나왔을 때 나는?",
-   "options": {
-    "A": {
-     "text": "직원에게 바로 바꿔 달라고 요청한다",
-     "scores": [
-      "teto",
-      "crispy",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "먹을 수 있으면 그냥 조용히 먹는다",
-     "scores": [
-      "egen",
-      "peach",
-      "fox"
-     ]
-    }
-   }
-  },
-  {
-   "id": 18,
-   "question": "친구가 나를 가볍게 놀렸을 때 나는?",
-   "options": {
-    "A": {
-     "text": "일단 웃고 나중에 혼자 다시 생각한다",
-     "scores": [
-      "egen",
-      "peach",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "기분이 상하면 그 자리에서 말한다",
-     "scores": [
-      "teto",
-      "crispy",
-      "fox"
-     ]
-    }
-   }
-  },
-  {
-   "id": 19,
-   "question": "동아리 대표를 뽑는데 지원자가 없을 때 나는?",
-   "options": {
-    "A": {
-     "text": "해 보겠다고 직접 지원한다",
-     "scores": [
-      "teto",
-      "crispy",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "어울릴 만한 친구를 추천하고 돕겠다고 한다",
-     "scores": [
-      "egen",
-      "peach",
-      "fox"
-     ]
-    }
-   }
-  },
-  {
-   "id": 20,
-   "question": "여행 계획을 짤 때 나는?",
-   "options": {
-    "A": {
-     "text": "함께 가는 사람들의 취향부터 살핀다",
-     "scores": [
-      "egen",
-      "peach",
-      "switch"
-     ]
-    },
-    "B": {
-     "text": "갈 곳과 시간을 빠르게 결정한다",
-     "scores": [
-      "teto",
-      "crispy",
-      "fox"
-     ]
-    }
-   }
-  },
-  {
-   "id": 21,
-   "question": "슬픈 영화를 보고 난 뒤 나는?",
-   "options": {
-    "A": {
-     "text": "여운이 남아 장면과 음악을 다시 찾아본다",
-     "scores": [
-      "egen",
-      "crispy",
-      "fox"
-     ]
-    },
-    "B": {
-     "text": "재미있었다고 말하고 금방 일상으로 돌아간다",
-     "scores": [
-      "teto",
-      "peach",
-      "switch"
-     ]
-    }
-   }
-  },
-  {
-   "id": 22,
-   "question": "중요한 일을 앞두고 걱정될 때 나는?",
-   "options": {
-    "A": {
-     "text": "해야 할 일을 적고 하나씩 처리한다",
-     "scores": [
-      "teto",
-      "peach",
-      "fox"
-     ]
-    },
-    "B": {
-     "text": "가까운 사람에게 불안한 마음을 이야기한다",
-     "scores": [
-      "egen",
-      "crispy",
-      "switch"
-     ]
-    }
-   }
-  },
-  {
-   "id": 23,
-   "question": "친구가 내 연락에 하루 동안 답하지 않을 때 나는?",
-   "options": {
-    "A": {
-     "text": "무슨 일이 있는지 걱정돼 자꾸 확인한다",
-     "scores": [
-      "egen",
-      "crispy",
-      "fox"
-     ]
-    },
-    "B": {
-     "text": "때가 되면 연락하겠지 하고 기다린다",
-     "scores": [
-      "teto",
-      "peach",
-      "switch"
-     ]
-    }
-   }
-  },
-  {
-   "id": 24,
-   "question": "졸업을 앞두고 친구에게 마음을 전한다면 나는?",
-   "options": {
-    "A": {
-     "text": "고마웠다고 직접 분명하게 말한다",
-     "scores": [
-      "teto",
-      "peach",
-      "fox"
-     ]
-    },
-    "B": {
-     "text": "추억을 담은 긴 편지를 써서 건넨다",
-     "scores": [
-      "egen",
-      "crispy",
-      "switch"
-     ]
-    }
-   }
-  }
- ],
- "results": [
-  {
-   "id": "teto",
-   "emoji": "🔥",
-   "name": "직진 테토 장군",
-   "subtitle": "생각한 것은 바로 행동으로 옮기는 편",
-   "hashtags": [
-    "#테토성향",
-    "#행동파",
-    "#해결사"
-   ],
-   "description": "답답한 상황을 보면 먼저 나서서 해결하려는 성향입니다. 친구들이 곤란할 때 가장 먼저 찾는 든든한 사람입니다. 다만 해결책을 먼저 말하다 보면 상대가 서운해할 수 있습니다. 가끔은 조언보다 공감을 먼저 건네 보세요.",
-   "stats": {
-    "추진력": 98,
-    "눈치력": 35,
-    "리액션": 30
    },
-   "bestMatch": {
-    "name": "말랑 솜사탕",
-    "reason": "행동이 앞설 때는 솜사탕이 살펴 주고, 솜사탕이 힘들 때는 장군이 도와줍니다"
+   {
+    "id": 2,
+    "question": "좋아하는 사람이 내 스토리에 하트를 눌렀을 때 나는?",
+    "options": {
+     "A": {
+      "text": "무슨 뜻인지 친구와 한참 분석한다",
+      "scores": [
+       "egen",
+       "peach",
+       "switch"
+      ]
+     },
+     "B": {
+      "text": "기회다 싶어 먼저 말을 건다",
+      "scores": [
+       "teto",
+       "crispy",
+       "fox"
+      ]
+     }
+    }
    },
-   "worstMatch": {
-    "name": "직진 금지 여우",
-    "reason": "장군은 분명한 결론을 원하고, 여우는 말하지 않아도 알아주기를 바랍니다"
+   {
+    "id": 3,
+    "question": "노래방에서 내 차례가 왔을 때 나는?",
+    "options": {
+     "A": {
+      "text": "다 같이 따라 부를 신나는 곡을 고른다",
+      "scores": [
+       "teto",
+       "crispy",
+       "switch"
+      ]
+     },
+     "B": {
+      "text": "요즘 혼자 꽂힌 잔잔한 곡을 부른다",
+      "scores": [
+       "egen",
+       "peach",
+       "fox"
+      ]
+     }
+    }
+   },
+   {
+    "id": 4,
+    "question": "친구가 머리를 자르고 망한 것 같다며 울상일 때 나는?",
+    "options": {
+     "A": {
+      "text": "속상하겠다며 잘 어울리는 부분을 말해 준다",
+      "scores": [
+       "egen",
+       "peach",
+       "switch"
+      ]
+     },
+     "B": {
+      "text": "어떻게 손질하면 나을지 같이 찾는다",
+      "scores": [
+       "teto",
+       "crispy",
+       "fox"
+      ]
+     }
+    }
+   },
+   {
+    "id": 5,
+    "question": "선생님이 \"이거 해 볼 사람?\" 하고 물은 뒤 정적이 흐를 때 나는?",
+    "options": {
+     "A": {
+      "text": "누가 하고 싶어 하는지 주변을 살핀다",
+      "scores": [
+       "egen",
+       "crispy",
+       "fox"
+      ]
+     },
+     "B": {
+      "text": "어색함을 못 견디고 손을 든다",
+      "scores": [
+       "teto",
+       "peach",
+       "switch"
+      ]
+     }
+    }
+   },
+   {
+    "id": 6,
+    "question": "새로 산 옷을 입었는데 친구가 \"음…\" 하고 말을 흐릴 때 나는?",
+    "options": {
+     "A": {
+      "text": "내 마음에 들면 됐다고 생각한다",
+      "scores": [
+       "teto",
+       "peach",
+       "fox"
+      ]
+     },
+     "B": {
+      "text": "집에 가서 거울을 다시 확인한다",
+      "scores": [
+       "egen",
+       "crispy",
+       "switch"
+      ]
+     }
+    }
+   },
+   {
+    "id": 7,
+    "question": "친구들끼리 여행을 갔는데 길을 잃었을 때 나는?",
+    "options": {
+     "A": {
+      "text": "지도를 켜고 앞장선다",
+      "scores": [
+       "teto",
+       "peach",
+       "switch"
+      ]
+     },
+     "B": {
+      "text": "이것도 추억이라며 주변 풍경을 찍는다",
+      "scores": [
+       "egen",
+       "crispy",
+       "fox"
+      ]
+     }
+    }
+   },
+   {
+    "id": 8,
+    "question": "게임이나 내기에서 아깝게 졌을 때 나는?",
+    "options": {
+     "A": {
+      "text": "괜찮은 척하지만 한동안 생각난다",
+      "scores": [
+       "egen",
+       "crispy",
+       "switch"
+      ]
+     },
+     "B": {
+      "text": "바로 한 판 더 하자고 한다",
+      "scores": [
+       "teto",
+       "peach",
+       "fox"
+      ]
+     }
+    }
+   },
+   {
+    "id": 9,
+    "question": "친구가 새벽에 \"자?\" 하고 메시지를 보냈을 때 나는?",
+    "options": {
+     "A": {
+      "text": "힘든 일이 있나 싶어 천천히 들어 줄 준비를 한다",
+      "scores": [
+       "egen",
+       "peach",
+       "fox"
+      ]
+     },
+     "B": {
+      "text": "무슨 일인지 바로 용건을 묻는다",
+      "scores": [
+       "teto",
+       "crispy",
+       "switch"
+      ]
+     }
+    }
+   },
+   {
+    "id": 10,
+    "question": "급식에 좋아하는 반찬이 조금만 나왔을 때 나는?",
+    "options": {
+     "A": {
+      "text": "더 받을 수 있는지 직접 여쭤본다",
+      "scores": [
+       "teto",
+       "crispy",
+       "fox"
+      ]
+     },
+     "B": {
+      "text": "아쉽지만 그냥 아껴 먹는다",
+      "scores": [
+       "egen",
+       "peach",
+       "switch"
+      ]
+     }
+    }
+   },
+   {
+    "id": 11,
+    "question": "나만 빼고 친구들이 만난 사진을 봤을 때 나는?",
+    "options": {
+     "A": {
+      "text": "다음에는 나도 부르라고 바로 말한다",
+      "scores": [
+       "teto",
+       "peach",
+       "switch"
+      ]
+     },
+     "B": {
+      "text": "말은 안 하고 이유를 혼자 짐작해 본다",
+      "scores": [
+       "egen",
+       "crispy",
+       "fox"
+      ]
+     }
+    }
+   },
+   {
+    "id": 12,
+    "question": "시험 전날 밤 공부가 덜 끝났을 때 나는?",
+    "options": {
+     "A": {
+      "text": "걱정이 밀려와 친구와 마음을 나눈다",
+      "scores": [
+       "egen",
+       "crispy",
+       "switch"
+      ]
+     },
+     "B": {
+      "text": "중요한 부분만 골라 빠르게 끝낸다",
+      "scores": [
+       "teto",
+       "peach",
+       "fox"
+      ]
+     }
+    }
+   },
+   {
+    "id": 13,
+    "question": "친구의 연애 고민을 세 번째 듣고 있을 때 나는?",
+    "options": {
+     "A": {
+      "text": "이번에도 끝까지 들으며 맞장구친다",
+      "scores": [
+       "egen",
+       "peach",
+       "fox"
+      ]
+     },
+     "B": {
+      "text": "이제는 결정을 내려 보라고 솔직하게 말한다",
+      "scores": [
+       "teto",
+       "crispy",
+       "switch"
+      ]
+     }
+    }
+   },
+   {
+    "id": 14,
+    "question": "학년 마지막 날 친구들과 헤어질 때 나는?",
+    "options": {
+     "A": {
+      "text": "또 보자며 웃으면서 다음 약속을 잡는다",
+      "scores": [
+       "teto",
+       "peach",
+       "fox"
+      ]
+     },
+     "B": {
+      "text": "돌아오는 길에 사진을 보며 뭉클해한다",
+      "scores": [
+       "egen",
+       "crispy",
+       "switch"
+      ]
+     }
+    }
    }
-  },
-  {
-   "id": "egen",
-   "emoji": "🍭",
-   "name": "말랑 솜사탕",
-   "subtitle": "남을 챙기느라 내 마음을 뒤로 미루는 편",
-   "hashtags": [
-    "#에겐성향",
-    "#공감능력",
-    "#세심함"
-   ],
-   "description": "주변 사람의 기분을 세심하게 알아차리고 깊이 공감하는 성향입니다. 친구들은 당신에게 고민을 편하게 털어놓습니다. 거절을 어려워해 혼자 마음에 담아 두기도 합니다. 남에게 주는 다정함을 자신에게도 나눠 주세요.",
-   "stats": {
-    "공감력": 99,
-    "멘탈방어력": 22,
-    "리액션": 95
-   },
-   "bestMatch": {
+  ],
+  "results": [
+   {
+    "id": "teto",
+    "emoji": "🔥",
     "name": "직진 테토 장군",
-    "reason": "말하기 어려운 순간에 장군이 힘이 되어 줍니다"
+    "subtitle": "생각한 것은 바로 행동으로 옮기는 편",
+    "hashtags": [
+     "#테토성향",
+     "#행동파",
+     "#해결사"
+    ],
+    "description": "답답한 상황을 보면 먼저 나서서 해결하려는 성향입니다. 친구들이 곤란할 때 가장 먼저 찾는 든든한 사람입니다. 다만 해결책을 먼저 말하다 보면 상대가 서운해할 수 있습니다. 가끔은 조언보다 공감을 먼저 건네 보세요.",
+    "stats": {
+     "추진력": 98,
+     "눈치력": 35,
+     "리액션": 30
+    },
+    "bestMatch": {
+     "name": "말랑 솜사탕",
+     "reason": "행동이 앞설 때는 솜사탕이 살펴 주고, 솜사탕이 힘들 때는 장군이 도와줍니다"
+    },
+    "worstMatch": {
+     "name": "직진 금지 여우",
+     "reason": "장군은 분명한 결론을 원하고, 여우는 말하지 않아도 알아주기를 바랍니다"
+    }
    },
-   "worstMatch": {
-    "name": "온냉 스위치",
-    "reason": "스위치의 달라지는 태도에 솜사탕은 마음이 쓰일 수 있습니다"
-   }
-  },
-  {
-   "id": "crispy",
-   "emoji": "🍗",
-   "name": "겉바속촉 테토",
-   "subtitle": "겉은 단단해 보여도 속은 여린 편",
-   "hashtags": [
-    "#겉테토속에겐",
-    "#속은여림",
-    "#깊은정"
-   ],
-   "description": "밖에서는 씩씩하고 무심해 보이지만 혼자 있을 때 자신의 말을 되짚어 보는 성향입니다. 장난을 치다가도 친구가 속상해하면 먼저 챙깁니다. 감정을 드러내는 것은 쑥스러워해도 정이 깊습니다. 가끔은 솔직한 마음을 보여 줘도 괜찮습니다.",
-   "stats": {
-    "당당함": 96,
-    "섬세함": 91,
-    "의리": 93
+   {
+    "id": "egen",
+    "emoji": "🍭",
+    "name": "말랑 솜사탕",
+    "subtitle": "남을 챙기느라 내 마음을 뒤로 미루는 편",
+    "hashtags": [
+     "#에겐성향",
+     "#공감능력",
+     "#세심함"
+    ],
+    "description": "주변 사람의 기분을 세심하게 알아차리고 깊이 공감하는 성향입니다. 친구들은 당신에게 고민을 편하게 털어놓습니다. 거절을 어려워해 혼자 마음에 담아 두기도 합니다. 남에게 주는 다정함을 자신에게도 나눠 주세요.",
+    "stats": {
+     "공감력": 99,
+     "멘탈방어력": 22,
+     "리액션": 95
+    },
+    "bestMatch": {
+     "name": "직진 테토 장군",
+     "reason": "말하기 어려운 순간에 장군이 힘이 되어 줍니다"
+    },
+    "worstMatch": {
+     "name": "온냉 스위치",
+     "reason": "스위치의 달라지는 태도에 솜사탕은 마음이 쓰일 수 있습니다"
+    }
    },
-   "bestMatch": {
-    "name": "외유내강 복숭아",
-    "reason": "복숭아는 당신의 속마음을 알고 차분하게 받아 줍니다"
-   },
-   "worstMatch": {
-    "name": "직진 금지 여우",
-    "reason": "감추고 싶은 마음을 여우가 쉽게 알아채 부담스러울 수 있습니다"
-   }
-  },
-  {
-   "id": "peach",
-   "emoji": "🍑",
-   "name": "외유내강 복숭아",
-   "subtitle": "부드러워 보여도 중심이 단단한 편",
-   "hashtags": [
-    "#겉에겐속테토",
-    "#반전매력",
-    "#단단한마음"
-   ],
-   "description": "첫인상은 온화하지만 자신만의 기준이 분명한 성향입니다. 웬만한 일은 맞춰 주면서도 선을 넘으면 단호하게 거리를 둡니다. 주변이 당황할 때도 침착함을 유지합니다. 참기만 하기보다 불편한 점을 미리 말하면 더 좋습니다.",
-   "stats": {
-    "멘탈": 94,
-    "다정함": 80,
-    "단호함": 88
-   },
-   "bestMatch": {
+   {
+    "id": "crispy",
+    "emoji": "🍗",
     "name": "겉바속촉 테토",
-    "reason": "흔들리는 마음을 복숭아가 단단하게 잡아 줍니다"
+    "subtitle": "겉은 단단해 보여도 속은 여린 편",
+    "hashtags": [
+     "#겉테토속에겐",
+     "#속은여림",
+     "#깊은정"
+    ],
+    "description": "밖에서는 씩씩하고 무심해 보이지만 혼자 있을 때 자신의 말을 되짚어 보는 성향입니다. 장난을 치다가도 친구가 속상해하면 먼저 챙깁니다. 감정을 드러내는 것은 쑥스러워해도 정이 깊습니다. 가끔은 솔직한 마음을 보여 줘도 괜찮습니다.",
+    "stats": {
+     "당당함": 96,
+     "섬세함": 91,
+     "의리": 93
+    },
+    "bestMatch": {
+     "name": "외유내강 복숭아",
+     "reason": "복숭아는 당신의 속마음을 알고 차분하게 받아 줍니다"
+    },
+    "worstMatch": {
+     "name": "직진 금지 여우",
+     "reason": "감추고 싶은 마음을 여우가 쉽게 알아채 부담스러울 수 있습니다"
+    }
    },
-   "worstMatch": {
+   {
+    "id": "peach",
+    "emoji": "🍑",
+    "name": "외유내강 복숭아",
+    "subtitle": "부드러워 보여도 중심이 단단한 편",
+    "hashtags": [
+     "#겉에겐속테토",
+     "#반전매력",
+     "#단단한마음"
+    ],
+    "description": "첫인상은 온화하지만 자신만의 기준이 분명한 성향입니다. 웬만한 일은 맞춰 주면서도 선을 넘으면 단호하게 거리를 둡니다. 주변이 당황할 때도 침착함을 유지합니다. 참기만 하기보다 불편한 점을 미리 말하면 더 좋습니다.",
+    "stats": {
+     "멘탈": 94,
+     "다정함": 80,
+     "단호함": 88
+    },
+    "bestMatch": {
+     "name": "겉바속촉 테토",
+     "reason": "흔들리는 마음을 복숭아가 단단하게 잡아 줍니다"
+    },
+    "worstMatch": {
+     "name": "온냉 스위치",
+     "reason": "계속 맞춰 주다 보면 복숭아가 지칠 수 있습니다"
+    }
+   },
+   {
+    "id": "switch",
+    "emoji": "🎚️",
     "name": "온냉 스위치",
-    "reason": "계속 맞춰 주다 보면 복숭아가 지칠 수 있습니다"
-   }
-  },
-  {
-   "id": "switch",
-   "emoji": "🎚️",
-   "name": "온냉 스위치",
-   "subtitle": "상황과 기분에 따라 다른 매력이 나오는 편",
-   "hashtags": [
-    "#에겐테토균형",
-    "#다양한매력",
-    "#유연함"
-   ],
-   "description": "어떤 때는 분위기를 이끌고, 어떤 때는 조용히 감성에 잠기는 성향입니다. 상황에 따라 다양한 모습을 보여 주어 함께 있으면 지루하지 않습니다. 다만 친구들은 당신의 마음을 헷갈려 할 수 있습니다. 혼자 있고 싶을 때는 짧게라도 알려 주세요.",
-   "stats": {
-    "변신력": 97,
-    "일관성": 12,
-    "표현력": 86
+    "subtitle": "상황과 기분에 따라 다른 매력이 나오는 편",
+    "hashtags": [
+     "#에겐테토균형",
+     "#다양한매력",
+     "#유연함"
+    ],
+    "description": "어떤 때는 분위기를 이끌고, 어떤 때는 조용히 감성에 잠기는 성향입니다. 상황에 따라 다양한 모습을 보여 주어 함께 있으면 지루하지 않습니다. 다만 친구들은 당신의 마음을 헷갈려 할 수 있습니다. 혼자 있고 싶을 때는 짧게라도 알려 주세요.",
+    "stats": {
+     "변신력": 97,
+     "일관성": 12,
+     "표현력": 86
+    },
+    "bestMatch": {
+     "name": "직진 금지 여우",
+     "reason": "여우는 달라지는 기분을 눈치 있게 맞춰 줍니다"
+    },
+    "worstMatch": {
+     "name": "말랑 솜사탕",
+     "reason": "스위치가 조용할 뿐인데도 솜사탕은 다툰 것으로 오해할 수 있습니다"
+    }
    },
-   "bestMatch": {
+   {
+    "id": "fox",
+    "emoji": "🦊",
     "name": "직진 금지 여우",
-    "reason": "여우는 달라지는 기분을 눈치 있게 맞춰 줍니다"
-   },
-   "worstMatch": {
-    "name": "말랑 솜사탕",
-    "reason": "스위치가 조용할 뿐인데도 솜사탕은 다툰 것으로 오해할 수 있습니다"
+    "subtitle": "상황을 먼저 읽고 신중하게 움직이는 편",
+    "hashtags": [
+     "#눈치빠름",
+     "#신중한전략가",
+     "#계획형"
+    ],
+    "description": "분위기와 사람의 마음을 빠르게 알아차리는 성향입니다. 나설 때와 물러설 때를 잘 판단합니다. 겉으로는 여유로워 보여도 속으로는 여러 가능성을 살핍니다. 생각이 너무 길어질 때는 솔직하게 먼저 말해 보세요.",
+    "stats": {
+     "눈치력": 99,
+     "솔직함": 38,
+     "생존력": 95
+    },
+    "bestMatch": {
+     "name": "온냉 스위치",
+     "reason": "변화가 많은 스위치는 여우에게 늘 새로운 즐거움을 줍니다"
+    },
+    "worstMatch": {
+     "name": "직진 테토 장군",
+     "reason": "오래 고민한 계획이 장군의 직설적인 한마디에 드러날 수 있습니다"
+    }
    }
-  },
-  {
-   "id": "fox",
-   "emoji": "🦊",
-   "name": "직진 금지 여우",
-   "subtitle": "상황을 먼저 읽고 신중하게 움직이는 편",
-   "hashtags": [
-    "#눈치빠름",
-    "#신중한전략가",
-    "#계획형"
-   ],
-   "description": "분위기와 사람의 마음을 빠르게 알아차리는 성향입니다. 나설 때와 물러설 때를 잘 판단합니다. 겉으로는 여유로워 보여도 속으로는 여러 가능성을 살핍니다. 생각이 너무 길어질 때는 솔직하게 먼저 말해 보세요.",
-   "stats": {
-    "눈치력": 99,
-    "솔직함": 38,
-    "생존력": 95
+  ],
+  "id": "egen",
+  "icon": "🔥"
+ },
+ {
+  "id": "zombie",
+  "title": "좀비 생존 유형 판독기",
+  "subtitle": "좀비 사태가 터진다면 나는 어떤 생존자일까?",
+  "icon": "🧟",
+  "questions": [
+   {
+    "id": 1,
+    "question": "교실 창밖으로 좀비가 보일 때 나는?",
+    "options": {
+     "A": {
+      "text": "바로 문을 막자고 외친다",
+      "scores": [
+       "captain",
+       "carrier",
+       "rider"
+      ]
+     },
+     "B": {
+      "text": "상황을 조용히 지켜보며 파악한다",
+      "scores": [
+       "bunker",
+       "archer",
+       "brain"
+      ]
+     }
+    }
    },
-   "bestMatch": {
-    "name": "온냉 스위치",
-    "reason": "변화가 많은 스위치는 여우에게 늘 새로운 즐거움을 줍니다"
+   {
+    "id": 2,
+    "question": "학교를 탈출해야 할 때 나는?",
+    "options": {
+     "A": {
+      "text": "뒤에서 낙오자가 없는지 살핀다",
+      "scores": [
+       "bunker",
+       "archer",
+       "rider"
+      ]
+     },
+     "B": {
+      "text": "앞장서서 길을 연다",
+      "scores": [
+       "captain",
+       "carrier",
+       "brain"
+      ]
+     }
+    }
    },
-   "worstMatch": {
-    "name": "직진 테토 장군",
-    "reason": "오래 고민한 계획이 장군의 직설적인 한마디에 드러날 수 있습니다"
+   {
+    "id": 3,
+    "question": "편의점에 도착했을 때 먼저 하는 일은?",
+    "options": {
+     "A": {
+      "text": "필요한 것을 빠르게 쓸어 담는다",
+      "scores": [
+       "captain",
+       "carrier",
+       "rider"
+      ]
+     },
+     "B": {
+      "text": "안에 누가 있는지부터 확인한다",
+      "scores": [
+       "bunker",
+       "archer",
+       "brain"
+      ]
+     }
+    }
+   },
+   {
+    "id": 4,
+    "question": "친구들의 의견이 갈렸을 때 나는?",
+    "options": {
+     "A": {
+      "text": "모두의 말을 듣고 절충한다",
+      "scores": [
+       "bunker",
+       "archer",
+       "rider"
+      ]
+     },
+     "B": {
+      "text": "결정을 내리고 움직이자고 한다",
+      "scores": [
+       "captain",
+       "carrier",
+       "brain"
+      ]
+     }
+    }
+   },
+   {
+    "id": 5,
+    "question": "밤에 문밖에서 소리가 날 때 나는?",
+    "options": {
+     "A": {
+      "text": "무기를 들고 직접 확인한다",
+      "scores": [
+       "captain",
+       "archer",
+       "rider"
+      ]
+     },
+     "B": {
+      "text": "불을 끄고 숨을 죽인다",
+      "scores": [
+       "bunker",
+       "carrier",
+       "brain"
+      ]
+     }
+    }
+   },
+   {
+    "id": 6,
+    "question": "낯선 생존자가 도움을 청할 때 나는?",
+    "options": {
+     "A": {
+      "text": "물린 곳이 없는지부터 따진다",
+      "scores": [
+       "bunker",
+       "carrier",
+       "rider"
+      ]
+     },
+     "B": {
+      "text": "일단 들여보내고 지켜본다",
+      "scores": [
+       "captain",
+       "archer",
+       "brain"
+      ]
+     }
+    }
+   },
+   {
+    "id": 7,
+    "question": "식량이 하루치만 남았을 때 나는?",
+    "options": {
+     "A": {
+      "text": "위험해도 구하러 나간다",
+      "scores": [
+       "captain",
+       "archer",
+       "rider"
+      ]
+     },
+     "B": {
+      "text": "조금씩 나누며 버틸 방법을 찾는다",
+      "scores": [
+       "bunker",
+       "carrier",
+       "brain"
+      ]
+     }
+    }
+   },
+   {
+    "id": 8,
+    "question": "친구가 다쳐서 걷기 힘들 때 나는?",
+    "options": {
+     "A": {
+      "text": "안전한 곳을 찾아 회복을 기다린다",
+      "scores": [
+       "bunker",
+       "carrier",
+       "rider"
+      ]
+     },
+     "B": {
+      "text": "업고서라도 바로 이동한다",
+      "scores": [
+       "captain",
+       "archer",
+       "brain"
+      ]
+     }
+    }
+   },
+   {
+    "id": 9,
+    "question": "좀비 한 마리가 길을 막고 있을 때 나는?",
+    "options": {
+     "A": {
+      "text": "정면으로 돌파한다",
+      "scores": [
+       "captain",
+       "carrier",
+       "rider"
+      ]
+     },
+     "B": {
+      "text": "소리로 유인하고 돌아간다",
+      "scores": [
+       "bunker",
+       "archer",
+       "brain"
+      ]
+     }
+    }
+   },
+   {
+    "id": 10,
+    "question": "생존자 캠프에서 맡고 싶은 역할은?",
+    "options": {
+     "A": {
+      "text": "바깥을 살피는 정찰조",
+      "scores": [
+       "captain",
+       "carrier",
+       "brain"
+      ]
+     },
+     "B": {
+      "text": "물자를 관리하는 살림조",
+      "scores": [
+       "bunker",
+       "archer",
+       "rider"
+      ]
+     }
+    }
+   },
+   {
+    "id": 11,
+    "question": "구조 방송이 먼 곳을 안내할 때 나는?",
+    "options": {
+     "A": {
+      "text": "함정은 아닌지 먼저 검토한다",
+      "scores": [
+       "bunker",
+       "carrier",
+       "brain"
+      ]
+     },
+     "B": {
+      "text": "기회라고 보고 바로 출발한다",
+      "scores": [
+       "captain",
+       "archer",
+       "rider"
+      ]
+     }
+    }
+   },
+   {
+    "id": 12,
+    "question": "혼자 남겨진 강아지를 발견했을 때 나는?",
+    "options": {
+     "A": {
+      "text": "망설이지 않고 안고 뛴다",
+      "scores": [
+       "captain",
+       "archer",
+       "brain"
+      ]
+     },
+     "B": {
+      "text": "데려갈 수 있을지 여건을 따진다",
+      "scores": [
+       "bunker",
+       "carrier",
+       "rider"
+      ]
+     }
+    }
+   },
+   {
+    "id": 13,
+    "question": "탈출용 차를 발견했을 때 나는?",
+    "options": {
+     "A": {
+      "text": "연료와 경로부터 확인한다",
+      "scores": [
+       "bunker",
+       "archer",
+       "brain"
+      ]
+     },
+     "B": {
+      "text": "일단 시동부터 건다",
+      "scores": [
+       "captain",
+       "carrier",
+       "rider"
+      ]
+     }
+    }
+   },
+   {
+    "id": 14,
+    "question": "마지막 구조 헬기의 자리가 부족할 때 나는?",
+    "options": {
+     "A": {
+      "text": "방법을 만들겠다며 직접 나선다",
+      "scores": [
+       "captain",
+       "archer",
+       "brain"
+      ]
+     },
+     "B": {
+      "text": "가장 필요한 사람부터 정하자고 한다",
+      "scores": [
+       "bunker",
+       "carrier",
+       "rider"
+      ]
+     }
+    }
    }
-  }
- ]
-};
+  ],
+  "results": [
+   {
+    "id": "captain",
+    "emoji": "🪓",
+    "name": "선봉 돌격대장",
+    "subtitle": "위기에는 몸이 먼저 움직이는 편",
+    "hashtags": [
+     "#행동파",
+     "#앞장서기",
+     "#결단력"
+    ],
+    "description": "위험한 순간에 망설이지 않고 앞으로 나서는 유형입니다. 일행에게 큰 용기를 줍니다. 다만 혼자 너무 앞서가지 않도록 뒤를 한 번씩 살펴 주세요.",
+    "stats": {
+     "돌파력": 96,
+     "결단력": 92,
+     "신중함": 28
+    },
+    "bestMatch": {
+     "name": "벙커 생존 장인",
+     "reason": "앞에서 뚫으면 벙커 장인이 돌아올 곳을 지켜 줍니다"
+    },
+    "worstMatch": {
+     "name": "두뇌파 전략가",
+     "reason": "확인하기 전에 뛰어나가 계획이 흔들릴 수 있습니다"
+    }
+   },
+   {
+    "id": "bunker",
+    "emoji": "🏚️",
+    "name": "벙커 생존 장인",
+    "subtitle": "오래 버티는 힘이 가장 큰 무기인 편",
+    "hashtags": [
+     "#신중함",
+     "#살림꾼",
+     "#버티기"
+    ],
+    "description": "안전을 먼저 따지고 차분하게 대비하는 유형입니다. 물자를 아끼고 빈틈을 잘 찾아냅니다. 기회가 왔을 때는 조금 더 과감해져도 좋습니다.",
+    "stats": {
+     "인내력": 97,
+     "관리력": 93,
+     "모험심": 18
+    },
+    "bestMatch": {
+     "name": "선봉 돌격대장",
+     "reason": "벙커를 지키면 돌격대장이 필요한 것을 구해 옵니다"
+    },
+    "worstMatch": {
+     "name": "즉흥 생존왕",
+     "reason": "갑작스러운 계획 변경이 큰 부담이 될 수 있습니다"
+    }
+   },
+   {
+    "id": "carrier",
+    "emoji": "🎒",
+    "name": "걱정 많은 행동대장",
+    "subtitle": "앞장서면서도 속으로는 모두를 걱정하는 편",
+    "hashtags": [
+     "#책임감",
+     "#속은신중",
+     "#의리"
+    ],
+    "description": "겉으로는 씩씩하게 이끌지만 속으로는 여러 경우를 걱정하는 유형입니다. 동료를 끝까지 챙깁니다. 힘들 때는 부담을 나눠도 괜찮습니다.",
+    "stats": {
+     "책임감": 95,
+     "돌파력": 78,
+     "걱정": 88
+    },
+    "bestMatch": {
+     "name": "조용한 해결사",
+     "reason": "흔들리는 순간에 조용한 해결사가 중심을 잡아 줍니다"
+    },
+    "worstMatch": {
+     "name": "두뇌파 전략가",
+     "reason": "서로 걱정이 겹치면 출발이 늦어질 수 있습니다"
+    }
+   },
+   {
+    "id": "archer",
+    "emoji": "🏹",
+    "name": "조용한 해결사",
+    "subtitle": "평소엔 차분하고 결정적 순간에 강한 편",
+    "hashtags": [
+     "#반전매력",
+     "#침착함",
+     "#한방"
+    ],
+    "description": "말없이 상황을 보다가 꼭 필요할 때 과감히 움직이는 유형입니다. 침착함이 일행을 안심시킵니다. 생각을 조금 더 일찍 나눠 주면 좋습니다.",
+    "stats": {
+     "침착함": 94,
+     "집중력": 91,
+     "표현력": 35
+    },
+    "bestMatch": {
+     "name": "걱정 많은 행동대장",
+     "reason": "행동대장이 이끌고 해결사가 빈틈을 채웁니다"
+    },
+    "worstMatch": {
+     "name": "즉흥 생존왕",
+     "reason": "말없이 판단하는 사이 상대가 먼저 움직여 버립니다"
+    }
+   },
+   {
+    "id": "rider",
+    "emoji": "🛵",
+    "name": "즉흥 생존왕",
+    "subtitle": "계획이 없어도 길을 찾아내는 편",
+    "hashtags": [
+     "#순발력",
+     "#임기응변",
+     "#긍정"
+    ],
+    "description": "상황에 따라 과감함과 조심스러움을 오가는 유형입니다. 예상 밖의 일에도 방법을 잘 찾습니다. 중요한 약속은 미리 정해 두면 더 안전합니다.",
+    "stats": {
+     "순발력": 97,
+     "적응력": 94,
+     "계획성": 21
+    },
+    "bestMatch": {
+     "name": "두뇌파 전략가",
+     "reason": "즉흥적인 아이디어를 전략가가 실현 가능하게 다듬습니다"
+    },
+    "worstMatch": {
+     "name": "벙커 생존 장인",
+     "reason": "새로운 시도를 두고 의견이 자주 엇갈릴 수 있습니다"
+    }
+   },
+   {
+    "id": "brain",
+    "emoji": "🧠",
+    "name": "두뇌파 전략가",
+    "subtitle": "움직이기 전에 다음 수를 생각하는 편",
+    "hashtags": [
+     "#전략",
+     "#관찰력",
+     "#계획형"
+    ],
+    "description": "필요할 때 나서고 물러설 때를 계산하는 유형입니다. 위험을 줄이는 방법을 잘 찾아냅니다. 완벽한 계획이 아니어도 시작해 보세요.",
+    "stats": {
+     "판단력": 96,
+     "관찰력": 93,
+     "순발력": 42
+    },
+    "bestMatch": {
+     "name": "즉흥 생존왕",
+     "reason": "예상 밖의 상황은 생존왕이 빠르게 풀어 줍니다"
+    },
+    "worstMatch": {
+     "name": "선봉 돌격대장",
+     "reason": "설명이 끝나기 전에 대장이 출발할 수 있습니다"
+    }
+   }
+  ]
+ },
+ {
+  "id": "mood",
+  "title": "느좋 추구미 판독기",
+  "subtitle": "내가 닮고 싶은 느낌 좋은 분위기를 찾아보세요",
+  "icon": "🎧",
+  "questions": [
+   {
+    "id": 1,
+    "question": "주말에 가고 싶은 곳은?",
+    "options": {
+     "A": {
+      "text": "사람들로 활기찬 팝업 거리",
+      "scores": [
+       "street",
+       "headset",
+       "sunny"
+      ]
+     },
+     "B": {
+      "text": "조용한 골목의 작은 카페",
+      "scores": [
+       "film",
+       "vinyl",
+       "planner"
+      ]
+     }
+    }
+   },
+   {
+    "id": 2,
+    "question": "옷을 고를 때 더 끌리는 것은?",
+    "options": {
+     "A": {
+      "text": "편안하고 은은한 색의 옷",
+      "scores": [
+       "film",
+       "vinyl",
+       "sunny"
+      ]
+     },
+     "B": {
+      "text": "눈에 띄는 포인트가 있는 옷",
+      "scores": [
+       "street",
+       "headset",
+       "planner"
+      ]
+     }
+    }
+   },
+   {
+    "id": 3,
+    "question": "사진을 찍을 때 좋아하는 것은?",
+    "options": {
+     "A": {
+      "text": "과감한 각도와 선명한 색",
+      "scores": [
+       "street",
+       "headset",
+       "sunny"
+      ]
+     },
+     "B": {
+      "text": "자연광과 흐릿한 필름 느낌",
+      "scores": [
+       "film",
+       "vinyl",
+       "planner"
+      ]
+     }
+    }
+   },
+   {
+    "id": 4,
+    "question": "새 학기 가방에 달고 싶은 것은?",
+    "options": {
+     "A": {
+      "text": "작고 단정한 장식 하나",
+      "scores": [
+       "film",
+       "vinyl",
+       "sunny"
+      ]
+     },
+     "B": {
+      "text": "개성 있는 큼직한 키링",
+      "scores": [
+       "street",
+       "headset",
+       "planner"
+      ]
+     }
+    }
+   },
+   {
+    "id": 5,
+    "question": "이어폰에서 자주 나오는 노래는?",
+    "options": {
+     "A": {
+      "text": "걸음이 빨라지는 비트 있는 곡",
+      "scores": [
+       "street",
+       "vinyl",
+       "sunny"
+      ]
+     },
+     "B": {
+      "text": "창밖을 보게 되는 잔잔한 곡",
+      "scores": [
+       "film",
+       "headset",
+       "planner"
+      ]
+     }
+    }
+   },
+   {
+    "id": 6,
+    "question": "혼자 있는 저녁에 하고 싶은 것은?",
+    "options": {
+     "A": {
+      "text": "조명을 낮추고 하루를 정리한다",
+      "scores": [
+       "film",
+       "headset",
+       "sunny"
+      ]
+     },
+     "B": {
+      "text": "새로운 취미에 도전한다",
+      "scores": [
+       "street",
+       "vinyl",
+       "planner"
+      ]
+     }
+    }
+   },
+   {
+    "id": 7,
+    "question": "친구에게 듣고 싶은 말은?",
+    "options": {
+     "A": {
+      "text": "너만의 개성이 확실해",
+      "scores": [
+       "street",
+       "vinyl",
+       "sunny"
+      ]
+     },
+     "B": {
+      "text": "같이 있으면 마음이 편해",
+      "scores": [
+       "film",
+       "headset",
+       "planner"
+      ]
+     }
+    }
+   },
+   {
+    "id": 8,
+    "question": "방을 꾸민다면?",
+    "options": {
+     "A": {
+      "text": "여백을 두고 좋아하는 것만 둔다",
+      "scores": [
+       "film",
+       "headset",
+       "sunny"
+      ]
+     },
+     "B": {
+      "text": "포스터와 소품으로 채운다",
+      "scores": [
+       "street",
+       "vinyl",
+       "planner"
+      ]
+     }
+    }
+   },
+   {
+    "id": 9,
+    "question": "게시물을 올린다면?",
+    "options": {
+     "A": {
+      "text": "지금의 신나는 순간을 바로 올린다",
+      "scores": [
+       "street",
+       "headset",
+       "sunny"
+      ]
+     },
+     "B": {
+      "text": "며칠 뒤 고른 풍경 한 장을 올린다",
+      "scores": [
+       "film",
+       "vinyl",
+       "planner"
+      ]
+     }
+    }
+   },
+   {
+    "id": 10,
+    "question": "축제 날의 나는?",
+    "options": {
+     "A": {
+      "text": "무대 가까이에서 함께 즐긴다",
+      "scores": [
+       "street",
+       "headset",
+       "planner"
+      ]
+     },
+     "B": {
+      "text": "한쪽에서 분위기를 눈에 담는다",
+      "scores": [
+       "film",
+       "vinyl",
+       "sunny"
+      ]
+     }
+    }
+   },
+   {
+    "id": 11,
+    "question": "기억에 남기고 싶은 하루는?",
+    "options": {
+     "A": {
+      "text": "평범하지만 마음이 편안한 날",
+      "scores": [
+       "film",
+       "headset",
+       "planner"
+      ]
+     },
+     "B": {
+      "text": "처음 해 보는 일로 가득한 날",
+      "scores": [
+       "street",
+       "vinyl",
+       "sunny"
+      ]
+     }
+    }
+   },
+   {
+    "id": 12,
+    "question": "선물받고 싶은 것은?",
+    "options": {
+     "A": {
+      "text": "유행하는 새로운 아이템",
+      "scores": [
+       "street",
+       "vinyl",
+       "planner"
+      ]
+     },
+     "B": {
+      "text": "손때 묻어도 오래 쓸 물건",
+      "scores": [
+       "film",
+       "headset",
+       "sunny"
+      ]
+     }
+    }
+   },
+   {
+    "id": 13,
+    "question": "여행 계획을 고른다면?",
+    "options": {
+     "A": {
+      "text": "즉석에서 끌리는 곳을 돌아다닌다",
+      "scores": [
+       "street",
+       "headset",
+       "sunny"
+      ]
+     },
+     "B": {
+      "text": "마음에 둔 장소에 오래 머문다",
+      "scores": [
+       "film",
+       "vinyl",
+       "planner"
+      ]
+     }
+    }
+   },
+   {
+    "id": 14,
+    "question": "닮고 싶은 분위기는?",
+    "options": {
+     "A": {
+      "text": "여운이 남는 사람",
+      "scores": [
+       "film",
+       "headset",
+       "sunny"
+      ]
+     },
+     "B": {
+      "text": "에너지가 느껴지는 사람",
+      "scores": [
+       "street",
+       "vinyl",
+       "planner"
+      ]
+     }
+    }
+   }
+  ],
+  "results": [
+   {
+    "id": "street",
+    "emoji": "🛹",
+    "name": "힙한 스트릿 무드",
+    "subtitle": "좋아하는 것을 당당하게 드러내는 분위기",
+    "hashtags": [
+     "#스트릿",
+     "#개성",
+     "#자신감"
+    ],
+    "description": "새로운 것을 즐기고 취향을 또렷하게 표현하는 추구미입니다. 주변에도 활기를 전합니다. 가끔은 쉬어 가며 나만의 속도를 확인해 보세요.",
+    "stats": {
+     "개성": 96,
+     "에너지": 94,
+     "차분함": 25
+    },
+    "bestMatch": {
+     "name": "잔잔한 필름 무드",
+     "reason": "활기와 여유가 서로의 매력을 살려 줍니다"
+    },
+    "worstMatch": {
+     "name": "단정한 갓생 무드",
+     "reason": "즉흥적인 움직임과 정해 둔 일정이 부딪힐 수 있습니다"
+    }
+   },
+   {
+    "id": "film",
+    "emoji": "📷",
+    "name": "잔잔한 필름 무드",
+    "subtitle": "조용한 순간을 오래 간직하는 분위기",
+    "hashtags": [
+     "#필름감성",
+     "#여유",
+     "#다정함"
+    ],
+    "description": "작은 장면에서 아름다움을 발견하는 추구미입니다. 함께 있는 사람에게 편안함을 줍니다. 마음에 드는 것은 조금 더 드러내도 좋습니다.",
+    "stats": {
+     "감성": 97,
+     "여유": 92,
+     "과감함": 24
+    },
+    "bestMatch": {
+     "name": "힙한 스트릿 무드",
+     "reason": "스트릿 무드가 새로운 장면으로 이끌어 줍니다"
+    },
+    "worstMatch": {
+     "name": "싱그러운 햇살 무드",
+     "reason": "빠른 분위기 변화에 쉽게 지칠 수 있습니다"
+    }
+   },
+   {
+    "id": "headset",
+    "emoji": "🎧",
+    "name": "시크한 헤드폰 무드",
+    "subtitle": "겉은 또렷하고 속은 잔잔한 분위기",
+    "hashtags": [
+     "#시크",
+     "#나만의세계",
+     "#반전감성"
+    ],
+    "description": "눈에 띄는 스타일 속에 섬세한 감성을 품은 추구미입니다. 혼자만의 시간을 소중히 여깁니다. 가까운 사람에게는 속마음도 들려주세요.",
+    "stats": {
+     "시크함": 93,
+     "섬세함": 90,
+     "표현력": 38
+    },
+    "bestMatch": {
+     "name": "반전 빈티지 무드",
+     "reason": "서로의 숨은 취향을 발견하는 즐거움이 있습니다"
+    },
+    "worstMatch": {
+     "name": "단정한 갓생 무드",
+     "reason": "각자의 기준이 뚜렷해 맞추는 데 시간이 걸립니다"
+    }
+   },
+   {
+    "id": "vinyl",
+    "emoji": "💿",
+    "name": "반전 빈티지 무드",
+    "subtitle": "차분해 보여도 취향은 확실한 분위기",
+    "hashtags": [
+     "#빈티지",
+     "#취향부자",
+     "#반전매력"
+    ],
+    "description": "첫인상은 편안하지만 알아 갈수록 개성이 보이는 추구미입니다. 오래된 것도 새롭게 즐깁니다. 좋아하는 이야기를 먼저 꺼내 보세요.",
+    "stats": {
+     "취향": 96,
+     "깊이": 89,
+     "즉흥성": 40
+    },
+    "bestMatch": {
+     "name": "시크한 헤드폰 무드",
+     "reason": "음악과 취향 이야기가 자연스럽게 이어집니다"
+    },
+    "worstMatch": {
+     "name": "싱그러운 햇살 무드",
+     "reason": "천천히 알아 가고 싶은데 속도가 빠르게 느껴집니다"
+    }
+   },
+   {
+    "id": "sunny",
+    "emoji": "🍋",
+    "name": "싱그러운 햇살 무드",
+    "subtitle": "밝음과 여유를 자유롭게 오가는 분위기",
+    "hashtags": [
+     "#청량",
+     "#자유로움",
+     "#생기"
+    ],
+    "description": "기분에 따라 활발함과 잔잔함을 자연스럽게 보여 주는 추구미입니다. 어디서든 분위기를 환하게 만듭니다. 바쁠수록 충분히 쉬어 주세요.",
+    "stats": {
+     "청량함": 97,
+     "친화력": 93,
+     "일정함": 30
+    },
+    "bestMatch": {
+     "name": "단정한 갓생 무드",
+     "reason": "즐거운 생각을 갓생 무드가 꾸준히 이어 줍니다"
+    },
+    "worstMatch": {
+     "name": "잔잔한 필름 무드",
+     "reason": "함께 쉬는 방식이 달라 서운할 수 있습니다"
+    }
+   },
+   {
+    "id": "planner",
+    "emoji": "📓",
+    "name": "단정한 갓생 무드",
+    "subtitle": "자기 속도로 하루를 채우는 분위기",
+    "hashtags": [
+     "#갓생",
+     "#단정함",
+     "#꾸준함"
+    ],
+    "description": "필요할 때 활기를 내고 혼자서는 차분히 정돈하는 추구미입니다. 꾸준함이 믿음을 줍니다. 계획이 어긋나는 날도 편하게 받아들여 보세요.",
+    "stats": {
+     "꾸준함": 95,
+     "단정함": 92,
+     "즉흥성": 27
+    },
+    "bestMatch": {
+     "name": "싱그러운 햇살 무드",
+     "reason": "햇살 무드가 일상에 산뜻한 변화를 줍니다"
+    },
+    "worstMatch": {
+     "name": "힙한 스트릿 무드",
+     "reason": "갑작스러운 약속이 부담이 될 수 있습니다"
+    }
+   }
+  ]
+ }
+];
+let DATA = TESTS[0];
 
 const $ = id => document.getElementById(id);
-const Q = DATA.questions;
+let Q = DATA.questions;
 let step = 0, answers = [], locked = false, result = null, timer;
 
 function show(id){
@@ -825,7 +1555,7 @@ function renderQ(){
   $('progress').style.width = (step + 1) / Q.length * 100 + '%';
   $('qnum').textContent = 'Q' + q.id;
   $('qtext').textContent = q.question;
-  document.querySelectorAll('.opt').forEach(b => {
+  document.querySelectorAll('#quiz .opt').forEach(b => {
     b.querySelector('span').textContent = q.options[b.dataset.k].text;
     b.classList.toggle('picked', answers[step] === b.dataset.k);
     b.blur();
@@ -886,8 +1616,33 @@ function restart(){
   show('start');
 }
 
-$('title').textContent = DATA.title;
-$('subtitle').textContent = DATA.subtitle;
+function pick(test){
+  DATA = test;
+  restart();
+  $('title').textContent = DATA.title;
+  $('subtitle').textContent = DATA.subtitle;
+  $('hero').textContent = DATA.icon;
+  $('qbadge').textContent = DATA.questions.length + '문항';
+  Q = DATA.questions;
+  history.replaceState(null, '', '#' + DATA.id);
+}
+function goHome(){
+  clearTimeout(timer);
+  locked = false;
+  history.replaceState(null, '', location.pathname + location.search);
+  show('home');
+}
+TESTS.forEach(test => {
+  const b = el('button', 'opt'), text = el('div');
+  text.append(el('div', '', test.title), el('small', '', test.subtitle));
+  text.lastChild.style.cssText = 'color:var(--sub);font-weight:500';
+  const icon = el('span', '', test.icon);
+  icon.style.fontSize = '42px';
+  b.append(icon, text);
+  b.onclick = () => pick(test);
+  $('list').append(b);
+});
+$('homeBtn').onclick = $('others').onclick = goHome;
 $('startBtn').onclick = () => { restart(); renderQ(); show('quiz'); };
 $('retry').onclick = restart;
 $('back').onclick = () => {
@@ -895,7 +1650,7 @@ $('back').onclick = () => {
   if (step === 0) return restart();
   step--; renderQ();
 };
-document.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+document.querySelectorAll('#quiz .opt').forEach(b => b.onclick = () => {
   if (locked) return;
   locked = true;
   answers[step] = b.dataset.k;
@@ -1012,7 +1767,7 @@ $('save').onclick = async () => {
     const url = drawCard(r).toDataURL('image/png');
     const a = $('download');
     a.href = url;
-    a.download = 'personality-test-' + r.id + '.png';
+    a.download = DATA.id + '-' + r.id + '.png';
     $('preview').src = url;
     $('modal').classList.add('on');
     a.click(); // 즉시 다운로드. 막히는 환경은 모달의 이미지를 꾹 눌러 저장
@@ -1031,7 +1786,7 @@ function toast(msg){
 }
 
 $('copy').onclick = async () => {
-  const url = location.href.split(/[?#]/)[0];
+  const url = location.href.split(/[?#]/)[0] + '#' + DATA.id;
   try {
     await navigator.clipboard.writeText(url);
   } catch (e) {
@@ -1043,6 +1798,8 @@ $('copy').onclick = async () => {
   }
   toast('링크를 복사했어요');
 };
+const linked = TESTS.find(t => '#' + t.id === location.hash);
+if (linked) pick(linked);
 </script>
 </body>
 </html>
